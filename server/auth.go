@@ -29,6 +29,15 @@ const (
 	maxPasswordBytes = 72
 )
 
+// adminUsername 返回管理员登录用户名，可用环境变量 ARTEX_ADMIN_USER 覆盖，
+// 默认为 "ARTEX"。
+func adminUsername() string {
+	if u := os.Getenv("ARTEX_ADMIN_USER"); u != "" {
+		return u
+	}
+	return "ARTEX"
+}
+
 // errDataSourceUnavailable 是密码相关读操作失败时统一的回复。这些 handler 绝不能
 // 把"读不到"当成"没有设置"：authInit 曾因此在数据库报错时放行，让未认证请求覆盖
 // 掉已有的管理员密码。
@@ -83,10 +92,10 @@ func loadOrCreateJWTKey(keyDir, dataDir string) ([]byte, error) {
 	return buf, nil
 }
 
-// signJWT issues a 7-day HS256 token for user ARTEX.
+// signJWT issues a 7-day HS256 token for the admin user.
 func signJWT(key []byte) (string, error) {
 	return jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.RegisteredClaims{
-		Subject:   "ARTEX",
+		Subject:   adminUsername(),
 		ExpiresAt: jwt.NewNumericDate(time.Now().Add(jwtTTL)),
 		IssuedAt:  jwt.NewNumericDate(time.Now()),
 	}).SignedString(key)
@@ -272,7 +281,7 @@ func (s *Server) authLogin(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "请求格式错误")
 		return
 	}
-	if req.Username != "ARTEX" {
+	if req.Username != adminUsername() {
 		writeErr(w, 401, "用户名或密码错误")
 		return
 	}
